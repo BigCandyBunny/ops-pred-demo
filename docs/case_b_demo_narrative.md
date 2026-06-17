@@ -9,7 +9,8 @@
 > The novelty for a control engineer is that the last two acts run against an actual **plant model**
 > (a battery ODE + grid constraints), and the prognostic *risk signal steers the dispatch*. Everything
 > analytic lives in a UI-agnostic core (`src/ops_pred/case_b_wind/`); the Streamlit view is a thin re-skin.
-> The same trust spine as Case A (`src/ops_pred/trust/`) is reused unchanged.
+> The same trust spine as Case A (`src/ops_pred/trust/`) is reused unchanged — and, like Case A, the app
+> opens on a **live replay** that runs the supervisory loop forward in time before the audience tabs dissect it.
 
 ---
 
@@ -33,7 +34,30 @@ interval), *why*, and *whether it's still in-distribution* — and that risk the
 
 ---
 
-## 1. 🛠 Engineer tab — *observing the plant*
+## 1. ▶ Live replay tab — *the supervisory loop, running in time*
+
+**What's on screen:** the gated **energy-management dispatch** replayed one step at a time, in order, at
+a speed you control — the supervisory control loop unrolled temporally.
+
+The opener: press **▶ Play** and the **autonomy-gate timeline** (PdM risk on the y-axis) builds up
+point-by-point as the EMS steps across the held-out turbine; a running tally counts **auto-executed /
+escalated / observed**; and the panel calls out the current step's **PdM risk**, the **gate outcome**,
+the **most-likely degrading component**, and a one-line action summary. **Pause**, **Restart**, and a
+**speed** slider are the transport controls.
+
+**Control-systems reading:** a **closed-loop trace** of the energy-management supervisory controller —
+the same run the Decision-maker / System tab shows as a static gate timeline, stepped through in time so
+you watch **risk-driven dispatch** and the **cost/severity escalations** happen live, decision-by-decision.
+
+> Honest note to volunteer: a **deterministic replay of a recorded run** at a chosen playback speed — a
+> time-series *playback*, not a live feed. Nothing is recomputed per tick; the co-simulation already ran.
+
+> Live demo move: Play to hook the room, then **pause on a curtailment that escalated to a human** and
+> jump to the System tab to show *why* (its production-loss cost exceeded the auto-cost guardrail).
+
+---
+
+## 2. 🛠 Engineer tab — *observing the plant*
 
 **What's on screen:** the power curve coloured by health, and the most informative engineered feature
 over time with pre-failure windows shaded.
@@ -69,7 +93,7 @@ most discriminating feature (typically a gearbox/generator-bearing thermal delta
 
 ---
 
-## 2. 🔬 Domain expert tab — *interrogating the inference and whether to trust it*
+## 3. 🔬 Domain expert tab — *interrogating the inference and whether to trust it*
 
 Four questions a rigorous reviewer asks: *which component, how long, why, and is it in-distribution?*
 
@@ -108,7 +132,7 @@ or absent sensor neither silently passes nor false-alarms. This feeds the autono
 
 ---
 
-## 3. 📊 Decision-maker / System tab — *protective control, the plant, and energy management*
+## 4. 📊 Decision-maker / System tab — *protective control, the plant, and energy management*
 
 This tab carries Case B's two distinctive acts: a **protective controller** on the asset, and a
 **supervisory controller** on the system — both against the same gated, audited spine.
@@ -173,7 +197,7 @@ surplus, never discharge) keeps the plant running while a human decides.
 
 ---
 
-## 4. The thread that ties it together
+## 5. The thread that ties it together
 
 | Loop stage | Tab | Control-systems analogue |
 |---|---|---|
@@ -182,13 +206,16 @@ surplus, never discharge) keeps the plant running while a human decides.
 | Act — asset | Decision-maker | **protective supervisory control**: derate / curtail / work-order under a constraint envelope |
 | Act — system | System co-sim | **plant model** (battery ODE + grid constraints) + **energy-management supervisory controller**; PdM risk → dispatch |
 
+The **Live replay** tab is orthogonal to this table: it unrolls the EMS supervisory loop *in time*, so the
+room watches risk-driven dispatch and its escalations step through the run before reading the system above.
+
 The one sentence to land: **the prognostic doesn't just raise an alarm — it steers a real plant model
 under a guard-railed, audited supervisory controller**, which is what turns "PdM" into "an operational
 energy-management agent you can put in the loop."
 
 ---
 
-## 5. Honest caveats to keep in your back pocket
+## 6. Honest caveats to keep in your back pocket
 
 State these *before* someone asks:
 
@@ -205,19 +232,23 @@ State these *before* someone asks:
    power curve, linearised grid-code limits — R/S-labelled synthetic, *not* a validated digital twin.
 5. **The audit chain is tamper-evident, not non-repudiating** (no signing yet); IEC 62443 SR 2.12 is
    deliberately unclaimed.
+6. **Live replay is a playback**, not a live feed — a deterministic re-run of the recorded dispatch
+   decisions at a chosen speed; nothing is recomputed per tick. Real-time ingestion is a clean extension.
 
 ---
 
-## 6. Suggested 6-minute live sequence
+## 7. Suggested 6-minute live sequence
 
-1. **Engineer tab** — point at the pre-failure points *under* the power curve, and the thermal-delta
+1. **▶ Live replay** — hit **Play**; let the room watch the gate timeline build and dispatch decisions
+   auto-execute / escalate in real time. Pause on a curtailment that escalated to a human. (30 s)
+2. **Engineer tab** — point at the pre-failure points *under* the power curve, and the thermal-delta
    `slope`: *"a model-based residual, with the weather subtracted."* (45 s)
-2. **Domain expert tab** — which-component risk; then the **RUL conformal band** (*how long, with honest
+3. **Domain expert tab** — which-component risk; then the **RUL conformal band** (*how long, with honest
    coverage*); then SHAP (*why, matches the degraded component*) and PSI (*in-distribution check*). (110 s)
-3. **Decision-maker / System** — gate timeline; then **ramp the export demand / a guardrail** and watch the
+4. **Decision-maker / System** — gate timeline; then **ramp the export demand / a guardrail** and watch the
    dispatch shift; show the **curtailment escalating to a human** on cost. (90 s)
-4. **System co-sim** — dispatch + SoC; then the **energy-yield bars summing to generation** (conservation);
+5. **System co-sim** — dispatch + SoC; then the **energy-yield bars summing to generation** (conservation);
    say the EMS *cuts export and banks a reserve when risk rises*. (75 s)
-5. **Governance + audit** — five frameworks incl. IEC 61400 + grid code; one chain for PdM **and** dispatch;
+6. **Governance + audit** — five frameworks incl. IEC 61400 + grid code; one chain for PdM **and** dispatch;
    the SR 2.12 honesty. (40 s)
-6. Close on the table in §4. (20 s)
+7. Close on the table in §5. (20 s)

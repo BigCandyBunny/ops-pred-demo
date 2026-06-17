@@ -4,10 +4,11 @@
 *A walkthrough for an audience fluent in steady-state & dynamic process simulation and control systems.*
 
 > Mental model for the room: the app is a **perceive → reason → act** loop, which is just
-> **sensing → state inference → supervisory control** wearing ML clothes. The three tabs are three
-> observers of that loop at three altitudes — the *plant*, the *inference and its trustworthiness*,
-> and the *supervisory authority + economics + governance*. Everything analytic lives in a
-> UI-agnostic core (`src/ops_pred/`); the Streamlit view is a thin re-skin.
+> **sensing → state inference → supervisory control** wearing ML clothes. It opens on a **live replay**
+> that runs that loop forward in time, then three audience tabs observe it at three altitudes — the
+> *plant*, the *inference and its trustworthiness*, and the *supervisory authority + economics +
+> governance*. Everything analytic lives in a UI-agnostic core (`src/ops_pred/`); the Streamlit view is
+> a thin re-skin.
 
 ---
 
@@ -28,7 +29,32 @@ to say *how sure it is*, *why*, and *whether it is still operating inside its va
 
 ---
 
-## 1. 🛠 Engineer tab — *observing the plant*
+## 1. ▶ Live replay tab — *the loop, running in time*
+
+**What's on screen:** the perceive → reason → act loop **unrolled temporally** — the agent's gated
+decisions replayed one window at a time, in order, at a speed you control.
+
+This is the opener: before we dissect *why* the agent fires, the room watches it **work**. Press
+**▶ Play** and the **autonomy-gate timeline** builds up point-by-point as the agent steps across the
+instance; a running tally counts **auto-executed / escalated / observed**; and the panel calls out the
+current window's **P(fault)**, the **gate outcome**, and a one-line summary. **Pause**, **Restart**, and
+a **speed** slider are the transport controls.
+
+**Control-systems reading:** this is a **closed-loop trace** of the supervisory controller — the same
+finite run the Decision-maker tab shows as a static gate timeline, but stepped through in time so you
+*see* authority being granted or withdrawn decision-by-decision. It makes the staged-autonomy ladder
+legible as behaviour, not just a scatter plot.
+
+> Honest note to volunteer: this is a **deterministic replay of a recorded run** at a chosen playback
+> speed — a time-series *playback*, not a live data feed (real-time ingestion is a natural extension, not
+> what this is). Nothing is recomputed per tick: the agent already ran; we are unrolling its decisions.
+
+> Live demo move: start on Play to hook the room, then **pause on the first amber point** and jump to the
+> Domain-expert tab to answer "why did that one escalate?" — the replay motivates every later tab.
+
+---
+
+## 2. 🛠 Engineer tab — *observing the plant*
 
 **What's on screen:** the instrumented process variables over time, and the engineered feature that
 carries the most discriminating information.
@@ -69,7 +95,7 @@ regions shaded for context.
 
 ---
 
-## 2. 🔬 Domain expert tab — *interrogating the inference and whether to trust it*
+## 3. 🔬 Domain expert tab — *interrogating the inference and whether to trust it*
 
 This tab is the heart of the "trusted" claim. Three questions a rigorous reviewer always asks:
 *why did it fire, is its confidence honest, and is it still in-distribution?*
@@ -115,7 +141,7 @@ operating point left the region where my linearised model is valid?"
 
 ---
 
-## 3. 📊 Decision-maker tab — *supervisory authority, economics, governance*
+## 4. 📊 Decision-maker tab — *supervisory authority, economics, governance*
 
 ### Autonomy gate timeline — *graded automation*
 Each decision over the run, coloured by outcome: **green = auto-executed within guardrails**,
@@ -154,7 +180,7 @@ clearly-stated assumption set far more than a hard-coded headline number.
 
 ---
 
-## 4. The thread that ties the three tabs together
+## 5. The thread that ties the tabs together
 
 | Loop stage | Tab | Control-systems analogue |
 |---|---|---|
@@ -162,13 +188,16 @@ clearly-stated assumption set far more than a hard-coded headline number.
 | Reason | Domain expert | state inference + **UQ** (calibration) + **FDI sensitivity** (SHAP) + **model–plant mismatch** (PSI) |
 | Act | Decision-maker | **supervisory control** with a constraint envelope, an economic objective, and traceability |
 
+The **Live replay** tab is orthogonal to this table: it unrolls the whole loop *in time*, so the room
+watches perceive → reason → act step through the run before reading it at the three altitudes above.
+
 The one sentence to land: **every number the agent surfaces is accompanied by its uncertainty, its
 explanation, its in-distribution check, and a recorded, guard-railed decision** — which is what turns
 "a model that predicts failures" into "an operational agent you can put in the loop."
 
 ---
 
-## 5. Honest caveats to keep in your back pocket
+## 6. Honest caveats to keep in your back pocket
 
 State these *before* someone asks — it is how you keep a technical room on your side:
 
@@ -181,17 +210,21 @@ State these *before* someone asks — it is how you keep a technical room on you
    over-claim the IEC 62443 non-repudiation control.
 5. **Binary fault/normal** here; multi-class event typing (which of the 9) and remaining-useful-life
    estimation are natural, already-scaffolded extensions.
+6. **Live replay is a playback**, not a live feed — a deterministic re-run of recorded decisions at a
+   chosen speed; nothing is recomputed per tick. Real-time ingestion is a clean extension.
 
 ---
 
-## 6. Suggested 5-minute live sequence
+## 7. Suggested 5-minute live sequence
 
-1. **Engineer tab** — point at the shaded transient→fault and the `slope`/`std` feature: *"regime
+1. **▶ Live replay** — hit **Play**; let the room watch the gate timeline build and decisions
+   auto-execute / escalate in real time. Pause on the first escalation as the hook. (30 s)
+2. **Engineer tab** — point at the shaded transient→fault and the `slope`/`std` feature: *"regime
    identification, not trend extrapolation."* (45 s)
-2. **Domain expert tab** — SHAP (*why* — and it matches the physics), then calibration (*honest
+3. **Domain expert tab** — SHAP (*why* — and it matches the physics), then calibration (*honest
    confidence*), then PSI (*model–plant mismatch trip-wire*). (90 s)
-3. **Decision-maker tab** — gate timeline; then **change a guardrail in the sidebar** and watch
+4. **Decision-maker tab** — gate timeline; then **change a guardrail in the sidebar** and watch
    authority withdraw; then **bump a drift scenario** and show the auto→human override. (90 s)
-4. **ROI + governance/audit** — tune one ROI assumption live; show the integrity badge and the
+5. **ROI + governance/audit** — tune one ROI assumption live; show the integrity badge and the
    conformance coverage. (60 s)
-5. Close on the table in §4. (15 s)
+6. Close on the table in §5. (15 s)
