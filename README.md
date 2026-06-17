@@ -50,8 +50,12 @@ uv run pytest -q                # run the test suite
 `app.py` is the home page; **Case A** and **Case B** appear as pages in the left sidebar.
 (A single case can also be run on its own, e.g. `uv run streamlit run apps/case_a.py`.)
 
-The Case A app opens with three audience tabs — **Engineer**, **Domain expert**, **Decision-maker** —
-and a sidebar to drive the autonomy level, guardrails, fault threshold, and ROI assumptions live.
+The Case A app opens with a **▶ Live replay** tab plus three audience tabs — **Engineer**,
+**Domain expert**, **Decision-maker** — and a sidebar to drive the autonomy level, guardrails,
+fault threshold, and ROI assumptions live. **Live replay** streams the gated agent's run back
+one decision per tick (Play / Pause / Restart + a speed slider), with the autonomy-gate timeline
+and exec/escalate/observe tallies growing live. It is a playback of a finite recorded run, not a
+live data feed.
 
 ## Run with Docker
 
@@ -112,6 +116,19 @@ Case B runs the same way:
 
 The EDP Open Data is **not** committed; `data/raw_wind/` is gitignored.
 Refs: [EDP Open Data](https://www.edp.com/en/innovation/open-data), OpenWindSCADA.
+
+## Startup commands
+
+| Goal | Command |
+| --- | --- |
+| Native dev (no Docker) | `uv run streamlit run app.py` |
+| Build image + run (foreground) | `docker compose up --build` |
+| Run detached (background) | `docker compose up -d` |
+| Stop & remove | `docker compose down` |
+| Tail logs | `docker compose logs -f` |
+
+The app serves at **http://localhost:8501** on synthetic data out of the box; pick a case from
+the sidebar (Pages). See [Run with Docker](#run-with-docker) for image build/pull details.
 
 ## Notes & limitations
 
