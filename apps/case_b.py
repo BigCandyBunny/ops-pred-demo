@@ -10,9 +10,77 @@ calls. The caller owns ``st.set_page_config``. Launch the workshop with:
 import pandas as pd
 import streamlit as st
 
+from ops_pred.case_b_wind import figures as figs
 from ops_pred.case_b_wind.data import DATA_ROOT_WIND, data_source
 from ops_pred.case_b_wind.pipeline import build_case_b
+from ops_pred.common.replay import classify_decision, frame_at
 from ops_pred.trust.autonomy import AutonomyLevel, Guardrails
+
+_BUCKET_ICON = {"executed": "🟢", "escalated": "🟠", "observed": "⚪"}
+
+
+def _draw_replay_frame(frame):
+    """Render one replay tick: live tallies, the growing gate timeline, the latest call."""
+    d = frame.current
+    bucket = classify_decision(d)
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Decision", f"{frame.index}/{frame.total}")
+    m2.metric("PdM risk", f"{d.pdm_risk:.2f}")
+    m3.metric("Gate", d.gate.decision.value if d.gate else "observe")
+    m4.metric("Exec / Escalate / Observe",
+              f"{frame.n_executed} / {frame.n_escalated} / {frame.n_observed}")
+    st.progress(frame.index / frame.total)
+    st.plotly_chart(
+        figs.gate_timeline(frame.shown, [x.pdm_risk for x in frame.shown], "PdM risk"),
+        width="stretch", key="cb_replay_gate",
+    )
+    comp = d.component.name if d.component is not None else "—"
+    st.markdown(f"{_BUCKET_ICON[bucket]} **{bucket.upper()}** · component `{comp}` — {d.summary}")
+
+
+def _replay_view(res):
+    """Animated 'streaming' playback — reveal the gated EMS dispatch one decision per tick."""
+    decisions = res.ems_decisions
+    n = len(decisions)
+    st.subheader("Streaming replay — the controller deciding, one window at a time")
+    if n == 0:
+        st.info("No dispatch decisions to replay for the current settings.")
+        return
+    st.caption(
+        f"Plays the same finite run back live: {n} PdM-risk-driven dispatch decisions across "
+        "the held-out turbine, one gated decision per tick. Change autonomy, guardrails, or the "
+        "risk threshold in the sidebar, then watch the gate outcomes shift."
+    )
+
+    ss = st.session_state
+    ss.setdefault("cb_replay_frame", 1)
+    ss.setdefault("cb_replay_playing", False)
+    ss.cb_replay_frame = min(ss.cb_replay_frame, n)  # the run may have shrunk
+
+    c1, c2, c3, c4 = st.columns([1, 1, 1, 3])
+    if c1.button("▶ Play"):
+        ss.cb_replay_frame = 1 if ss.cb_replay_frame >= n else ss.cb_replay_frame
+        ss.cb_replay_playing = True
+    if c2.button("⏸ Pause"):
+        ss.cb_replay_playing = False
+    if c3.button("⏮ Restart"):
+        ss.cb_replay_frame, ss.cb_replay_playing = 1, False
+    speed = c4.slider("Speed (decisions / sec)", 1, 20, 6)
+
+    run_every = (1.0 / speed) if ss.cb_replay_playing else None
+
+    @st.fragment(run_every=run_every)
+    def _tick():
+        frame = frame_at(res.ems_decisions, st.session_state.cb_replay_frame)
+        _draw_replay_frame(frame)
+        if st.session_state.cb_replay_playing:
+            if frame.is_last:
+                st.session_state.cb_replay_playing = False
+                st.rerun()  # settle: full rerun clears the fragment timer
+            else:
+                st.session_state.cb_replay_frame += 1
+
+    _tick()
 
 
 @st.cache_data(show_spinner="Loading SCADA, training PdM models, running co-simulation…")
@@ -96,9 +164,12 @@ def render():
             "held-out split was possible — the metrics below are **in-sample** (optimistic)."
         )
 
-    engineer, expert, system = st.tabs(
-        ["🛠 Engineer", "🔬 Domain expert", "📊 Decision-maker / System"]
+    replay, engineer, expert, system = st.tabs(
+        ["▶ Live replay", "🛠 Engineer", "🔬 Domain expert", "📊 Decision-maker / System"]
     )
+
+    with replay:
+        _replay_view(res)
 
     with engineer:
         st.subheader("Power curve (pre-failure underperformance)")

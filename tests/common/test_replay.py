@@ -1,15 +1,16 @@
-"""Replay frame logic — the pure per-tick state behind Case A's streaming view.
+"""Replay frame logic — the pure per-tick state behind both cases' streaming views.
 
 The Streamlit driver only reveals decisions one tick at a time and reads counts
 off the frame, so the logic worth testing is: correct bucketing of a decision by
 gate outcome, monotonic reveal, running tallies, index clamping, and end-of-run.
-We stub decisions as the two attributes the logic actually reads.
+We stub decisions as the two attributes the logic actually reads (``.executed`` /
+``.requires_human``) — shared by Case A's AgentDecision and Case B's EMSDecision.
 """
 from types import SimpleNamespace
 
 import pytest
 
-from ops_pred.case_a_wells.replay import ReplayFrame, classify_decision, frame_at
+from ops_pred.common.replay import ReplayFrame, classify_decision, frame_at
 
 
 def _d(executed=False, requires_human=False):

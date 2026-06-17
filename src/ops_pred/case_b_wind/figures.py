@@ -15,9 +15,11 @@ and are unit-tested directly.
 import numpy as np
 import plotly.graph_objects as go
 
+from ..common.replay import classify_decision
 from ..trust.drift import DriftBand
 from .schema import HealthState, TIMESTAMP
 
+_GATE_COLOR = {"executed": "#2ca02c", "escalated": "#ff7f0e", "observed": "#7f7f7f"}
 _HEALTHY = "#1f77b4"
 _PREFAIL = "#d62728"
 _PREFAIL_FILL = "rgba(214,39,40,0.15)"
@@ -150,15 +152,7 @@ def rul_band(index, points, lows, highs, truth=None):
 def gate_timeline(decisions, y_values, y_title="risk"):
     """Gated decisions over time, coloured by outcome (executed / human / observe)."""
     xs = list(range(len(decisions)))
-
-    def color(d):
-        if getattr(d, "executed", False):
-            return "#2ca02c"
-        if getattr(d, "requires_human", False):
-            return "#ff7f0e"
-        return "#7f7f7f"
-
-    colors = [color(d) for d in decisions]
+    colors = [_GATE_COLOR[classify_decision(d)] for d in decisions]
     texts = [(d.gate.decision.value if getattr(d, "gate", None) else "observe")
              for d in decisions]
     fig = go.Figure(go.Scatter(x=xs, y=list(y_values), mode="markers",
