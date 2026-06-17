@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# data dirs are local (and may be symlinks to other disks) — never commit
+data/raw
+data/raw_wind
+data/cache
+*.parquet
+.streamlit/secrets.toml
+.DS_Store
+models/*.json
+
+# code-challenge / agent scratch worktrees
+.claude/worktrees/

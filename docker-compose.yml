@@ -1,0 +1,25 @@
+# Run the multipage app locally, or pull the published image and `up`.
+#   Build + run:   docker compose up --build
+#   Pull + run:    IMAGE=ghcr.io/bigcandybunny/predictive-maintenance-two-cases:latest docker compose up
+# Then open http://localhost:8501  (synthetic data out of the box).
+services:
+  app:
+    image: ${IMAGE:-ghcr.io/bigcandybunny/predictive-maintenance-two-cases:latest}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8501:8501"
+    restart: unless-stopped
+    # Optional: mount real datasets to switch off synthetic.
+    # Create the dirs first (they're gitignored) or these mounts create
+    # empty root-owned dirs on the host.
+    # volumes:
+    #   - ./data/raw:/app/data/raw:ro            # 3W (Case A)
+    #   - ./data/raw_wind:/app/data/raw_wind:ro  # EDP (Case B)
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8501/_stcore/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+      retries: 3

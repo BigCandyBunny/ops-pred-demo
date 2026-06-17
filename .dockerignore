@@ -1,0 +1,22 @@
+# Keep the build context small and avoid leaking local state into the image.
+.venv/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+.git/
+.gitignore
+
+# Local data is mounted at runtime, never baked in (also gitignored).
+data/
+*.parquet
+models/*.json
+
+# Editor / OS / agent scratch
+.DS_Store
+.claude/
+.streamlit/secrets.toml
+
+# Container files themselves don't belong in the context
+Dockerfile
+.dockerignore
+docker-compose.yml
