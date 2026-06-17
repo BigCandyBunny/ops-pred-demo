@@ -13,8 +13,70 @@ import streamlit as st
 from ops_pred.case_a_wells import figures as figs
 from ops_pred.case_a_wells.data import DATA_ROOT, data_source
 from ops_pred.case_a_wells.pipeline import build_case_a
+from ops_pred.case_a_wells.replay import classify_decision, frame_at
 from ops_pred.case_a_wells.roi import RoiAssumptions, roi_from_assumptions, roi_summary
 from ops_pred.trust.autonomy import AutonomyLevel, Guardrails
+
+_BUCKET_ICON = {"executed": "🟢", "escalated": "🟠", "observed": "⚪"}
+
+
+def _draw_replay_frame(res, frame):
+    """Render one replay tick: live tallies, the growing gate timeline, the latest call."""
+    d = frame.current
+    bucket = classify_decision(d)
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Decision", f"{frame.index}/{frame.total}")
+    m2.metric("P(fault)", f"{d.prediction.probability:.2f}")
+    m3.metric("Gate", d.gate.decision.value if d.gate else "observe_only")
+    m4.metric("Exec / Escalate / Observe",
+              f"{frame.n_executed} / {frame.n_escalated} / {frame.n_observed}")
+    st.progress(frame.index / frame.total)
+    st.plotly_chart(figs.gate_timeline(frame.shown), width='stretch', key="ca_replay_gate")
+    st.markdown(f"{_BUCKET_ICON[bucket]} **{bucket.upper()}** — {d.summary}")
+
+
+def _replay_view(res):
+    """Animated 'streaming' playback — reveal the gated agent's decisions one per tick."""
+    n = len(res.decisions)
+    st.subheader("Streaming replay — the agent deciding, one window at a time")
+    if n == 0:
+        st.info("No decisions to replay for the current settings.")
+        return
+    st.caption(
+        f"Plays the same finite run back live: {n} decision windows across the instance, "
+        "one gated decision per tick. Change autonomy, guardrails, or the threshold in the "
+        "sidebar, then watch the gate outcomes shift."
+    )
+
+    ss = st.session_state
+    ss.setdefault("ca_replay_frame", 1)
+    ss.setdefault("ca_replay_playing", False)
+    ss.ca_replay_frame = min(ss.ca_replay_frame, n)  # the run may have shrunk
+
+    c1, c2, c3, c4 = st.columns([1, 1, 1, 3])
+    if c1.button("▶ Play"):
+        ss.ca_replay_frame = 1 if ss.ca_replay_frame >= n else ss.ca_replay_frame
+        ss.ca_replay_playing = True
+    if c2.button("⏸ Pause"):
+        ss.ca_replay_playing = False
+    if c3.button("⏮ Restart"):
+        ss.ca_replay_frame, ss.ca_replay_playing = 1, False
+    speed = c4.slider("Speed (decisions / sec)", 1, 20, 6)
+
+    run_every = (1.0 / speed) if ss.ca_replay_playing else None
+
+    @st.fragment(run_every=run_every)
+    def _tick():
+        frame = frame_at(res.decisions, st.session_state.ca_replay_frame)
+        _draw_replay_frame(res, frame)
+        if st.session_state.ca_replay_playing:
+            if frame.is_last:
+                st.session_state.ca_replay_playing = False
+                st.rerun()  # settle: full rerun clears the fragment timer
+            else:
+                st.session_state.ca_replay_frame += 1
+
+    _tick()
 
 
 @st.cache_data(show_spinner="Loading data, training model, running agent…")
@@ -91,9 +153,12 @@ def render():
     c2.metric("Accuracy", f"{m.accuracy:.3f}")
     c3.metric("Calibration error (ECE)", f"{m.ece:.3f}")
 
-    engineer, expert, decision = st.tabs(
-        ["🛠 Engineer", "🔬 Domain expert", "📊 Decision-maker"]
+    replay, engineer, expert, decision = st.tabs(
+        ["▶ Live replay", "🛠 Engineer", "🔬 Domain expert", "📊 Decision-maker"]
     )
+
+    with replay:
+        _replay_view(res)
 
     with engineer:
         st.subheader("Sensor stream")

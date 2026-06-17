@@ -16,6 +16,7 @@ import plotly.graph_objects as go
 
 from ..trust.drift import DriftBand
 from ..trust.uncertainty import reliability_bins
+from .replay import classify_decision
 from .roi import RoiMetrics, roi_summary  # re-exported for callers/tests
 from .schema import LABEL_COL, SENSORS, TIMESTAMP
 
@@ -138,19 +139,18 @@ def drift_bars(reports):
 
 
 # ----------------------------------------------------------- decision-maker views
+_GATE_COLOR = {
+    "executed": "#2ca02c",   # auto-executed
+    "escalated": "#ff7f0e",  # escalated to human
+    "observed": "#7f7f7f",   # observed only
+}
+
+
 def gate_timeline(decisions):
     """Decisions over time, coloured by gate outcome (executed / approval / observe)."""
     xs = list(range(len(decisions)))
     ys = [d.prediction.probability for d in decisions]
-
-    def color(d):
-        if d.executed:
-            return "#2ca02c"           # auto-executed
-        if d.requires_human:
-            return "#ff7f0e"           # escalated to human
-        return "#7f7f7f"               # observed only
-
-    colors = [color(d) for d in decisions]
+    colors = [_GATE_COLOR[classify_decision(d)] for d in decisions]
     texts = [
         (d.gate.decision.value if d.gate else "observe_only")
         for d in decisions
