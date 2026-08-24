@@ -1,145 +1,141 @@
-# ops-pred-demo — Trusted Operational AI & Predictive Maintenance
+# ops-pred-demo — Trusted Operational AI for Predictive Maintenance
 
-**This is the runnable demo distribution**: a Docker image of the two cases, meant to be
-pulled and run on a laptop. The development repo is `BigCandyBunny/ops-pred`, which carries
-the granular history and the `make check` gate; this repo is a snapshot of it plus the
-Live Replay streaming mode and the GHCR publishing workflow.
+**A predictive-maintenance model is the easy part. Being allowed to act on it is the hard part.**
 
-Two case applications for the **"Trusted Operational AI & Predictive Maintenance"** workshop.
-The theme is *trustworthy* operational AI: every prediction is calibrated, explained, drift-monitored,
-gated by a staged human-oversight ladder, and written to a tamper-evident audit trail — mapped to
-EU AI Act / NIS2 / IEC 62443 requirements.
+An operations manager who wants a model to touch a real maintenance decision has to answer questions
+the model itself does not: How confident is it, in numbers an engineer will accept? Why this call, on
+this asset, today? What happens when the incoming data stops looking like the training data? Who
+approved the action, and can that record survive being questioned a year later? Under the EU AI Act,
+NIS2 and IEC 62443, those answers are not documentation you write afterwards — they are properties the
+system has to have while it runs.
 
-- **Case A — Predictive Failure Agent (O&G wells)** on the Petrobras **3W** dataset. *(complete)*
-- **Case B — Offshore-wind energy system** (Hywind Tampen scenario): PdM (per-component
-  pre-failure classifier + conformal RUL), a gated failure-handling agent, and a
-  higher-fidelity battery + grid co-simulation under a gated energy-management controller. *(complete)*
+Most predictive-maintenance demonstrators show the prediction and stop. This one shows the prediction
+**and everything that has to sit around it** before an operator is permitted to act: calibrated
+confidence, per-decision explanations, drift monitoring, a staged human-oversight ladder, and a
+tamper-evident audit trail — on two real industrial cases, running on your laptop in about five
+minutes.
 
-## Architecture principle
+<!-- SCREENSHOT: the three audience tabs of Case A, side by side. See "Screenshot" in CONTRIBUTING notes. -->
 
-UI-agnostic core. All analytics, models, the agentic loop, and the trust instrumentation live in
-`src/ops_pred/**` as plain Python that returns data structures and **Plotly figures**. The UI
-(Streamlit now, Plotly Dash later) is a thin view over that core — swapping it is a re-skin, not a rewrite.
+## Run it in 5 minutes
+
+No Python, no data, no configuration. The image bundles both cases and starts on synthetic data.
+
+```bash
+git clone https://github.com/BigCandyBunny/ops-pred-demo.git
+cd ops-pred-demo
+docker compose up
+```
+
+Open **http://localhost:8501**. Pick a case in the left sidebar. Nothing else to install.
+
+To build from source instead of pulling the published image, use `docker compose up --build`.
+`docker compose down` stops and removes it.
+
+> The app binds `0.0.0.0` with no authentication. Keep the port on a trusted network; put a reverse
+> proxy with auth and TLS in front of anything internet-facing.
+
+## The two cases
+
+**Case A — Oil & gas wells.** Undesirable-event detection on the Petrobras
+[3W dataset](https://github.com/petrobras/3W), the public benchmark for offshore well failure modes.
+A gated agent watches eight instrumented sensors, raises a fault probability, and either observes,
+recommends, escalates for approval, or acts — depending on where you set the autonomy level.
+
+**Case B — Offshore wind.** A Hywind Tampen-style floating wind scenario on EDP
+[open SCADA data](https://www.edp.com/en/innovation/open-data): per-component pre-failure
+classification with conformal remaining-useful-life intervals, a gated failure-handling agent, and a
+battery-plus-grid co-simulation under a gated energy-management controller.
+
+## What you are actually looking at
+
+Each case opens with a **live replay** — the agent's run played back one decision per tick, with the
+autonomy-gate timeline and the execute / escalate / observe tallies growing as it goes — and three
+tabs written for three different people in the room:
+
+| Tab | For | Answers |
+| --- | --- | --- |
+| **Engineer** | the person who has to trust the model | calibration curves, ECE, prediction intervals, drift |
+| **Domain expert** | the person who knows the asset | which signals drove this call, on this asset, at this moment |
+| **Decision-maker** | the person who signs off | what it would cost, what it would save, and under whose authority it acted |
+
+The sidebar drives autonomy level, guardrails, fault threshold and ROI assumptions **live**, so the
+question "what if we only let it recommend?" is answered by moving a control, not by rebuilding.
+
+## The trust layer
+
+Both cases share one instrumented core, and this is the part that is not standard in a PdM demo:
+
+- **Staged autonomy ladder** — Observe → Recommend → Approve → Auto-bounded → Auto. The gate is
+  explicit and set at runtime, not buried in a threshold.
+- **Calibrated confidence** — temperature scaling with reliability curves and ECE, plus prediction
+  intervals. A stated 80% means 80%.
+- **Explanations** — SHAP attributions per decision, so "why this asset, why now" has an answer.
+- **Drift monitoring** — PSI on the inputs, because a model is only as valid as the data it is still
+  being fed.
+- **Tamper-evident audit trail** — an append-only hash chain. Mutation, reordering, mid-chain deletion
+  and truncation are all detectable against an external anchor.
+- **Governance mapping** — each of the above mapped to the specific EU AI Act, NIS2 and IEC 62443
+  clauses it addresses.
+
+## What this is not
+
+Stated plainly, because an industrial buyer will find these anyway and would rather be told:
+
+- The synthetic fixtures are deliberately separable, so the headline metrics (AUC ≈ 1.0) are
+  optimistic and in-sample. They demonstrate the machinery, not benchmark performance. Point it at the
+  real 3W and EDP data — both supported, no code change — for honest numbers.
+- The audit trail is an unkeyed hash chain: tamper-**evident** given a trusted writer, not
+  cryptographic non-repudiation. Signed entries would be the next step.
+- The ROI figures are a transparent what-if driven by the sidebar assumptions, not measured savings.
+- Mapping to a regulation is not a conformity assessment. This shows the controls a high-risk system
+  needs; it does not certify anyone's deployment.
+
+## Using your own data
+
+Both cases run on synthetic data by default and switch to real data by dropping files in — the sidebar
+then reads `Data source: real`.
+
+- **Case A**: 3W parquet instances under `data/raw/<class>/<instance>.parquet`. The loader normalises
+  to the schema and tolerates a datetime index, missing sensor columns and NaN values.
+- **Case B**: 10-minute SCADA as `data/raw_wind/scada*.parquet` plus `logbook*.parquet`. EDP's native
+  column names must be aliased to the canonical schema first; an un-aliased file raises an error naming
+  exactly which columns are missing.
+
+Neither dataset is committed — both directories are gitignored.
+
+## Architecture
+
+UI-agnostic core. All analytics, models, the agentic loop and the trust instrumentation are plain
+Python returning data structures and Plotly figures. The UI is a thin view over that core, so
+replacing Streamlit with Dash is a re-skin rather than a rewrite.
 
 ```
 src/ops_pred/
-  trust/          # shared trust layer (both cases)
-    autonomy.py     staged autonomy ladder: Observe→Recommend→Approve→Auto-bounded→Auto
-    audit.py        append-only, hash-chained audit trail (tamper-evident)
-    uncertainty.py  temperature calibration + reliability/ECE + prediction intervals
-    drift.py        PSI input-drift monitoring
-    governance.py   EU AI Act / NIS2 / IEC 62443 conformance mapping
-    explain.py      SHAP explanation wrappers
-  case_a_wells/   # Case A core: schema, synthetic, data, features, model, agent, figures, roi, pipeline
-  case_b_wind/    # Case B core: + battery, grid, system co-sim, ems (energy management)
-  common/         # shared trust-instrumented predictor (both cases)
-app.py            # multipage home (workshop landing)
-pages/            # Case A / Case B as navigable Streamlit pages
-apps/             # thin Streamlit views: case_a.render() / case_b.render() (Dash-swappable)
-tests/            # pytest, TDD-first
+  trust/          autonomy · audit · uncertainty · drift · governance · explain
+  case_a_wells/   schema · synthetic · data · features · model · agent · figures · roi · pipeline
+  case_b_wind/    the same, plus battery · grid · system co-sim · ems
+  common/         the trust-instrumented predictor shared by both cases
+apps/ pages/      thin Streamlit views, one per case
+tests/            pytest, test-first
 ```
 
-## Prerequisites
-
-- Python ≥ 3.13
-- [uv](https://docs.astral.sh/uv/) for environment & dependency management (this project is **uv-only**)
-
-## Quickstart
+Running it natively instead of in Docker needs Python ≥ 3.13 and [uv](https://docs.astral.sh/uv/):
 
 ```bash
-uv sync --frozen                # install pinned deps from uv.lock
-uv run streamlit run app.py     # launch the workshop — both cases in the sidebar (Pages)
-uv run pytest -q                # run the test suite
+uv sync --frozen --extra dev
+uv run streamlit run app.py
+uv run pytest
 ```
 
-`app.py` is the home page; **Case A** and **Case B** appear as pages in the left sidebar.
-(A single case can also be run on its own, e.g. `uv run streamlit run apps/case_a.py`.)
+## Provenance and licence
 
-The Case A app opens with a **▶ Live replay** tab plus three audience tabs — **Engineer**,
-**Domain expert**, **Decision-maker** — and a sidebar to drive the autonomy level, guardrails,
-fault threshold, and ROI assumptions live. **Live replay** streams the gated agent's run back
-one decision per tick (Play / Pause / Restart + a speed slider), with the autonomy-gate timeline
-and exec/escalate/observe tallies growing live. It is a playback of a finite recorded run, not a
-live data feed.
+Built by [just Results Consulting](https://justresults.no) — Leif Næss, whose work in process and
+energy operations goes back to the Oseberg training simulator. The cases use public datasets
+(Petrobras 3W, EDP Open Data) and synthetic generators; no operator data is included.
 
-## Run with Docker
+Licensed under [Apache-2.0](LICENSE) — including the express patent grant in section 3.
 
-No local Python/uv needed — the image bundles both cases and runs on synthetic data out of the box.
-
-```bash
-docker compose up --build          # build + run, then open http://localhost:8501
-```
-
-Or pull the published image (GitHub Container Registry) and run without building:
-
-```bash
-IMAGE=ghcr.io/bigcandybunny/ops-pred-demo:latest docker compose up
-```
-
-The container serves Streamlit on port **8501**, runs as a non-root user, and exposes a
-`/_stcore/health` healthcheck. To use **real** data, uncomment the `volumes:` block in
-`docker-compose.yml` to mount `data/raw/` (3W) and/or `data/raw_wind/` (EDP) read-only.
-
-> The app binds `0.0.0.0` with no authentication. Only publish the port on trusted
-> networks; front it with a reverse proxy (auth/TLS) for anything internet-facing.
-
-### Publishing the image
-
-```bash
-echo $CR_PAT | docker login ghcr.io -u BigCandyBunny --password-stdin   # PAT: write:packages
-IMAGE=ghcr.io/bigcandybunny/ops-pred-demo
-docker build -t $IMAGE:$(git rev-parse --short HEAD) -t $IMAGE:latest .
-docker push $IMAGE:$(git rev-parse --short HEAD) && docker push $IMAGE:latest
-```
-
-## Data
-
-Case A runs **with or without** the real dataset:
-
-- **No data present →** the app generates a deterministic **synthetic** 3W-shaped fixture so everything
-  is demoable immediately. The sidebar shows `Data source: synthetic`.
-- **Real data →** drop 3W parquet instances under `data/raw/` in the dataset's
-  `data/raw/<class>/<instance>.parquet` layout. The loader normalises them to the schema
-  (timestamp, the 8 instrumented sensors, integer `class`) and tolerates a datetime index,
-  missing sensor columns, and NaN sensor/label values. No code change needed — the sidebar then
-  shows `Data source: real`.
-
-The real 3W dataset (Petrobras) is large and **not** committed; `data/raw/` is gitignored.
-Refs: [petrobras/3W](https://github.com/petrobras/3W), [3W Dataset 2.0.0 (arXiv:2507.01048)](https://arxiv.org/abs/2507.01048).
-
-Case B runs the same way:
-
-- **No data present →** a deterministic **synthetic** wind farm (4 turbines, injected
-  component degradation + a failure logbook) so the demo runs immediately (`Data source: synthetic`).
-- **Real data →** drop canonical-column parquet under `data/raw_wind/` as `scada*.parquet`
-  (10-min SCADA) plus a `logbook*.parquet` (failure-start timestamps per component). EDP's
-  native column names **must be aliased first** to the canonical schema — `timestamp`,
-  `turbine_id`, and the curated signals (`wind_speed`, `power`, `rotor_rpm`,
-  `gearbox_oil_temp`, … see `ops_pred.case_b_wind.schema.REQUIRED_COLUMNS`). Loading an
-  un-aliased file raises a clear error naming the missing columns. For honest held-out PdM
-  metrics, include turbines whose logbook actually contains failures.
-
-The EDP Open Data is **not** committed; `data/raw_wind/` is gitignored.
-Refs: [EDP Open Data](https://www.edp.com/en/innovation/open-data), OpenWindSCADA.
-
-## Startup commands
-
-| Goal | Command |
-| --- | --- |
-| Native dev (no Docker) | `uv run streamlit run app.py` |
-| Build image + run (foreground) | `docker compose up --build` |
-| Run detached (background) | `docker compose up -d` |
-| Stop & remove | `docker compose down` |
-| Tail logs | `docker compose logs -f` |
-
-The app serves at **http://localhost:8501** on synthetic data out of the box; pick a case from
-the sidebar (Pages). See [Run with Docker](#run-with-docker) for image build/pull details.
-
-## Notes & limitations
-
-- The synthetic fixture is intentionally separable, so demo metrics (AUC ≈ 1.0) are optimistic and
-  in-sample; treat them as illustrative, not benchmark numbers.
-- The audit trail is an unkeyed hash chain: **tamper-evident given a trusted writer** (detects
-  mutation, reordering, mid-chain deletion, and trailing truncation against an external anchor).
-  It does **not** provide cryptographic non-repudiation — that would require signed entries.
-- ROI figures are a transparent what-if driven by the sidebar assumptions, not measured savings.
+The development repository, with the full commit history and the `make check` gate, is
+[BigCandyBunny/ops-pred](https://github.com/BigCandyBunny/ops-pred). This repository is the runnable
+distribution.
