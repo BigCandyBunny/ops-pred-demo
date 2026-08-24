@@ -3,6 +3,7 @@ name = "ops-pred"
 version = "0.1.0"
 description = "Trusted Operational AI case apps: O&G predictive maintenance (Case A) and offshore-wind energy system (Case B)"
 readme = "README.md"
+license = "Apache-2.0"
 requires-python = ">=3.13"
 dependencies = [
     "numpy>=2.1",
