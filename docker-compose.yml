@@ -1,10 +1,10 @@
 # Run the multipage app locally, or pull the published image and `up`.
 #   Build + run:   docker compose up --build
-#   Pull + run:    IMAGE=ghcr.io/bigcandybunny/predictive-maintenance-two-cases:latest docker compose up
+#   Pull + run:    IMAGE=ghcr.io/bigcandybunny/ops-pred-demo:latest docker compose up
 # Then open http://localhost:8501  (synthetic data out of the box).
 services:
   app:
-    image: ${IMAGE:-ghcr.io/bigcandybunny/predictive-maintenance-two-cases:latest}
+    image: ${IMAGE:-ghcr.io/bigcandybunny/ops-pred-demo:latest}
     build:
       context: .
       dockerfile: Dockerfile
