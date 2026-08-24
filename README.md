@@ -1,4 +1,9 @@
-# ops-pred — Trusted Operational AI & Predictive Maintenance
+# ops-pred-demo — Trusted Operational AI & Predictive Maintenance
+
+**This is the runnable demo distribution**: a Docker image of the two cases, meant to be
+pulled and run on a laptop. The development repo is `BigCandyBunny/ops-pred`, which carries
+the granular history and the `make check` gate; this repo is a snapshot of it plus the
+Live Replay streaming mode and the GHCR publishing workflow.
 
 Two case applications for the **"Trusted Operational AI & Predictive Maintenance"** workshop.
 The theme is *trustworthy* operational AI: every prediction is calibrated, explained, drift-monitored,
@@ -68,7 +73,7 @@ docker compose up --build          # build + run, then open http://localhost:850
 Or pull the published image (GitHub Container Registry) and run without building:
 
 ```bash
-IMAGE=ghcr.io/bigcandybunny/predictive-maintenance-two-cases:latest docker compose up
+IMAGE=ghcr.io/bigcandybunny/ops-pred-demo:latest docker compose up
 ```
 
 The container serves Streamlit on port **8501**, runs as a non-root user, and exposes a
@@ -82,7 +87,7 @@ The container serves Streamlit on port **8501**, runs as a non-root user, and ex
 
 ```bash
 echo $CR_PAT | docker login ghcr.io -u BigCandyBunny --password-stdin   # PAT: write:packages
-IMAGE=ghcr.io/bigcandybunny/predictive-maintenance-two-cases
+IMAGE=ghcr.io/bigcandybunny/ops-pred-demo
 docker build -t $IMAGE:$(git rev-parse --short HEAD) -t $IMAGE:latest .
 docker push $IMAGE:$(git rev-parse --short HEAD) && docker push $IMAGE:latest
 ```
